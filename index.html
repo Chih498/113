@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>臺灣遊蕩犬分析 - 專業數據互動版</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --primary: #e67e22; --accent: #c0392b; --bg: #fffdf9; }
+        body { font-family: "PingFang TC", sans-serif; margin: 0; background: var(--bg); overflow-x: hidden; }
+        
+        /* 狗狗貼圖動畫 */
+        .dog-sticker { position: fixed; font-size: 50px; z-index: 100; pointer-events: none; }
+        
+        header { 
+            background: linear-gradient(135deg, #f39c12, #e67e22); 
+            color: white; padding: 60px 20px; text-align: center; position: relative;
+        }
+        .container { max-width: 900px; margin: -30px auto 0; padding: 20px; position: relative; z-index: 10; }
+        .card { 
+            background: white; border-radius: 20px; box-shadow: 0 10px 40px rgba(230, 126, 34, 0.15); 
+            padding: 30px; margin-bottom: 30px; border: 1px solid #ffe8d6;
+        }
+        
+        #map { height: 500px; border-radius: 15px; margin: 20px 0; border: 3px solid #fff; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        
+        h1, h2 { color: #d35400; }
+        .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin: 20px 0; }
+        .stat-card { background: #fff5eb; padding: 20px; border-radius: 12px; text-align: center; }
+        .stat-num { font-size: 2rem; font-weight: bold; color: var(--accent); }
+        
+        .analysis-box { background: #fff8f0; border-left: 6px solid var(--primary); padding: 20px; border-radius: 0 12px 12px 0; line-height: 1.8; }
+        footer { text-align: center; padding: 40px; color: #aaa; font-size: 0.8rem; }
+    </style>
+</head>
+<body>
+
+<!-- 漂浮狗狗貼圖 -->
+<div class="dog-sticker" id="dog1">🐕</div>
+<div class="dog-sticker" id="dog2">🦮</div>
+
+<header>
+    <h1>🐾 臺灣遊蕩犬分析報告</h1>
+    <p>作者：李志玲 | 數據年度：113年</p>
+</header>
+
+<div class="container">
+    <!-- 前言 -->
+    <section class="card" id="intro">
+        <h2>前言</h2>
+        <p>
+            根據最新調查，全臺遊蕩犬總數估計達 <strong>141,584</strong> 隻 [1]。這不僅是動物保護的議題，更關乎城鄉公共安全與生態平衡。透過這份精確的數據地圖，我們能看見南部平原區與東部山區的管理壓力。讓我們一起用數據關懷生命，推動精準絕育與資源配置。
+        </p>
+    </section>
+
+    <!-- 關鍵數字分析 -->
+    <div class="stat-grid">
+        <div class="card stat-card">
+            <div>全臺總數</div>
+            <div class="stat-num" id="total-count">141,584</div>
+            <div>隻 [1]</div>
+        </div>
+        <div class="card stat-card">
+            <div>熱區首位</div>
+            <div class="stat-num">臺南市</div>
+            <div>19,990 隻 [1]</div>
+        </div>
+        <div class="card stat-card">
+            <div>人犬比最高</div>
+            <div class="stat-num">臺東縣</div>
+            <div>4.04 隻/百人 [1]</div>
+        </div>
+    </div>
+
+    <!-- 互動式地圖 -->
+    <section class="card">
+        <h2>📍 全臺分布熱點地圖</h2>
+        <p>點擊地圖上的氣泡查看詳細數據（圓圈愈大數量愈多）</p>
+        <div id="map"></div>
+        <div class="analysis-box">
+            <strong>精確數據分析：</strong><br>
+            全國遊蕩犬分布呈現明顯「南重北輕」趨勢。前三名縣市依序為 **臺南市**、**嘉義縣** 與 **高雄市** [2]。這三區的遊蕩犬數量合計佔全國總數的 33% 以上 [1]。其中臺南市（19,990 隻）的管理壓力居全國之冠 [1]。
+        </div>
+    </section>
+
+    <!-- 橫條圖 -->
+    <section class="card">
+        <h2>📊 每百人遊蕩犬比例 (Top 10)</h2>
+        <canvas id="ratioChart"></canvas>
+        <div class="analysis-box" style="margin-top:20px;">
+            <strong>數據洞察：</strong><br>
+            若觀察每百人比例，**臺東縣 (4.04)** 與 **嘉義縣 (3.50)** 遠高於全國平均 (0.605) [1]。這說明在人口密度較低的縣市，遊蕩犬與居民的接觸頻率更高，是動保宣導的重點區域 [1]。
+        </div>
+    </section>
+</div>
+
+<footer>&copy; 113年臺灣遊蕩犬分析專案 - 資料來源：農業部及內政部</footer>
+
+<script>
+    // 1. GSAP 貼圖動畫：狗狗在頁面邊緣跳動
+    gsap.to("#dog1", { y: 20, duration: 1.5, repeat: -1, yoyo: true, ease: "sine.inOut" });
+    gsap.set("#dog1", { left: "5%", top: "15%" });
+    gsap.to("#dog2", { y: -20, duration: 2, repeat: -1, yoyo: true, ease: "sine.inOut", delay: 0.5 });
+    gsap.set("#dog2", { right: "5%", top: "40%" });
+
+    // 2. 初始化地圖與精確數據 (共 22 縣市)
+    const map = L.map('map').setView([23.6, 120.9], 7);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+    const fullData = [
+        {name: "臺南市", lat: 23.00, lng: 120.21, count: 19990, ratio: 1.07},
+        {name: "嘉義縣", lat: 23.45, lng: 120.25, count: 16944, ratio: 3.50},
+        {name: "高雄市", lat: 22.62, lng: 120.31, count: 10200, ratio: 0.37},
+        {name: "屏東縣", lat: 22.67, lng: 120.48, count: 10024, ratio: 1.26},
+        {name: "新北市", lat: 25.01, lng: 121.46, count: 9982, ratio: 0.25},
+        {name: "南投縣", lat: 23.91, lng: 120.68, count: 9644, ratio: 2.02},
+        {name: "彰化縣", lat: 24.05, lng: 120.51, count: 9313, ratio: 0.75},
+        {name: "臺東縣", lat: 22.75, lng: 121.14, count: 8551, ratio: 4.04},
+        {name: "臺中市", lat: 24.14, lng: 120.67, count: 8542, ratio: 0.30},
+        {name: "桃園市", lat: 24.99, lng: 121.30, count: 7893, ratio: 0.34},
+        {name: "苗栗縣", lat: 24.56, lng: 120.81, count: 7403, ratio: 1.38},
+        {name: "花蓮縣", lat: 23.97, lng: 121.60, count: 6983, ratio: 2.20},
+        {name: "雲林縣", lat: 23.70, lng: 120.43, count: 4934, ratio: 0.75},
+        {name: "基隆市", lat: 25.12, lng: 121.73, count: 3112, ratio: 0.86},
+        {name: "新竹縣", lat: 24.83, lng: 121.01, count: 2396, ratio: 0.41},
+        {name: "臺北市", lat: 25.03, lng: 121.56, count: 1908, ratio: 0.08},
+        {name: "宜蘭縣", lat: 24.70, lng: 121.74, count: 1630, ratio: 0.36},
+        {name: "嘉義市", lat: 23.47, lng: 120.44, count: 906, ratio: 0.34},
+        {name: "澎湖縣", lat: 23.57, lng: 119.61, count: 520, ratio: 0.48},
+        {name: "新竹市", lat: 24.81, lng: 120.96, count: 516, ratio: 0.11},
+        {name: "金門縣", lat: 24.44, lng: 118.37, count: 167, ratio: 0.12},
+        {name: "連江縣", lat: 26.15, lng: 119.92, count: 26, ratio: 0.19}
+    ];
+
+    fullData.forEach(d => {
+        let color = d.count > 10000 ? '#c0392b' : (d.count > 5000 ? '#e67e22' : '#3498db');
+        L.circle([d.lat, d.lng], {
+            color: color, fillColor: color, fillOpacity: 0.4,
+            radius: Math.sqrt(d.count) * 200
+        }).addTo(map).bindPopup(`<b>${d.name}</b><br>估計數：${d.count.toLocaleString()} 隻<br>每百人比例：${d.ratio} 隻`);
+    });
+
+    // 3. 橫條圖 (前10名比例)
+    const sortedRatio = [...fullData].sort((a, b) => b.ratio - a.ratio).slice(0, 10);
+    new Chart(document.getElementById('ratioChart'), {
+        type: 'bar',
+        data: {
+            labels: sortedRatio.map(d => d.name),
+            datasets: [{
+                label: '每百人遊蕩犬數',
+                data: sortedRatio.map(d => d.ratio),
+                backgroundColor: '#e67e22', borderRadius: 6
+            }]
+        },
+        options: { indexAxis: 'y' }
+    });
+
+    // 4. GSAP 進場動畫
+    gsap.from(".card", { opacity: 0, y: 50, duration: 1, stagger: 0.2, ease: "power3.out" });
+    gsap.from("#total-count", { innerText: 0, duration: 2, snap: { innerText: 1 }, ease: "power1.out" });
+</script>
+</body>
+</html>
